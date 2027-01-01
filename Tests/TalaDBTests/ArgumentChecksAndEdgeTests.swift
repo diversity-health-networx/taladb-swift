@@ -155,12 +155,12 @@ final class ArgumentChecksAndEdgeTests: DatabaseTestCase {
     }
 
     func testGroupingKeepsTheBestHitsPerGroup() async throws {
+        // The query points just past d0 towards d1, so no two documents tie.
         let grouped = try await docs.searchVectors(
-            "embedding", vector: [1, 0], topK: 10,
+            "embedding", vector: [1, 0.1], topK: 10,
             options: VectorQueryOptions(mode: .exact, groupBy: "kind", groupSize: 1))
-        let kinds = grouped.hits.map(\.document.kind)
-        XCTAssertFalse(kinds.isEmpty)
-        XCTAssertEqual(Set(kinds).count, kinds.count, "one hit per kind: \(kinds)")
+        XCTAssertEqual(grouped.hits.map(\.document.kind), ["a", "b"], "every kind, once each")
+        XCTAssertEqual(grouped.hits.map(\.document.title), ["d0", "d1"], "the best hit of each kind")
     }
 
     func testAnnTakesEfSearchAndOversampling() async throws {
@@ -180,7 +180,23 @@ final class ArgumentChecksAndEdgeTests: DatabaseTestCase {
             _ = try await notes.insert(Note(title: "kept"))
         }
         // The engine takes a lock on the file; reopening shows the deinit closed it.
-        let reopened = try await TalaDB.open(at: url)
+        // The last reference can go on the database's own queue just after insert()
+        // returns, so wait, up to a limit, for as long as the file is still locked.
+        let deadline = DispatchTime.now() + .seconds(10)
+        var opened: TalaDB?
+        while opened == nil {
+            do {
+                opened = try await TalaDB.open(at: url)
+            } catch let error as TalaDBError
+                where error.code == TalaDBErrorCode.storage && error.description.contains("already open")
+            {
+                guard DispatchTime.now() < deadline else {
+                    return XCTFail("the dropped database did not release its file within 10 s: \(error)")
+                }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+        let reopened = try XCTUnwrap(opened)
         defer { reopened.close() }
         let count = try await reopened.collection("notes", as: Note.self).count()
         XCTAssertEqual(count, 1)
