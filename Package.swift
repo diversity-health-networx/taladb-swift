@@ -6,8 +6,8 @@ import PackageDescription
 // when the engine publishes. While they are empty, Apple builds use
 // engine/TalaDBFFI.xcframework, built from an engine checkout by
 // scripts/build-engine.sh on a Mac.
-let engineURL = "https://github.com/taladb/taladb/releases/download/v0.13.4/TalaDBFFI-0.13.4.xcframework.zip"
-let engineChecksum = "5a1d38c62e5c8e9bc0180ffb2c65dca505c86481ab4d538f666de7892124deae"
+let engineURL = "https://github.com/taladb/taladb/releases/download/v0.14.0/TalaDBFFI-0.14.0.xcframework.zip"
+let engineChecksum = "a0f198848311516c8cb7d3426496ca3f2314100cecafbb336a9d2d9e0fbd8148"
 
 #if os(Linux)
     // On Linux the engine is a system library: scripts/build-engine.sh stages the
